@@ -516,7 +516,7 @@ LPCTSTR GoogleLyricsProvider::GetModuleInfo(ModuleInfo mi) const
 	case IPI_Name:			return _T("LRCLIB Lyrics");
 	case IPI_Author:		return _T("Alex Economou");
 	case IPI_VersionStr:	return _T("1.0");
-	case IPI_VersionNum:	return _T("6");
+	case IPI_VersionNum:	return _T("7");
 	case IPI_Description:	return _T("Retrieves track lyrics from LRCLIB; tablatures retain the legacy web search");
 	case IPI_HomePage:		return _T("http://teenspirit.artificialspirit.com");
 	case IPI_Email:			return _T("alex@artificialspirit.com");
