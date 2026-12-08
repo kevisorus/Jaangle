@@ -428,7 +428,7 @@ LPCTSTR LastFMProvider::GetModuleInfo(ModuleInfo mi) const
 	case IPI_Name:			return _T("Wikipedia / Wikimedia Commons");
 	case IPI_Author:		return _T("Alex Economou");
 	case IPI_VersionStr:	return _T("3");
-	case IPI_VersionNum:	return _T("2");
+	case IPI_VersionNum:	return _T("3");
 	case IPI_Description:	return _T("Retrieves artist biographies and thumbnail images from Wikipedia");
 	case IPI_HomePage:		return _T("http://teenspirit.artificialspirit.com");
 	case IPI_Email:			return _T("alex@artificialspirit.com");
