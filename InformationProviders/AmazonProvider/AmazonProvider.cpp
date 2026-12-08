@@ -224,7 +224,7 @@ BOOL AmazonProvider::GetNextResult(Result& result)
 		break;
 	}
 	result.main = m_result.c_str();
-	result.additionalInfo = (m_request.service == SRV_AlbumImage) ? _T("MusicBrainz / Cover Art Archive") : _T("Legacy Amazon Product API");
+	result.additionalInfo = (m_request.service == SRV_AlbumImage) ? _T("MusicBrainz / Cover Art Archive and legacy Amazon reviews") : _T("Legacy Amazon Product API");
 	result.service = m_request.service;
 	ASSERT(result.IsValid());
 	return !m_result.empty();
@@ -389,7 +389,7 @@ LPCTSTR AmazonProvider::GetModuleInfo(ModuleInfo mi) const
 	case IPI_Author:		return _T("Alex Economou");
 	case IPI_VersionStr:	return _T("1.2");
 	case IPI_VersionNum:	return _T("3");
-	case IPI_Description:	return _T("Retrieves album artwork through MusicBrainz and the Cover Art Archive");
+	case IPI_Description:	return _T("Retrieves album artwork through MusicBrainz and the Cover Art Archive; reviews still use the retired Amazon API");
 	case IPI_HomePage:		return _T("http://teenspirit.artificialspirit.com");
 	case IPI_Email:			return _T("alex@artificialspirit.com");
 	}
