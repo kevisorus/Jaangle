@@ -3822,9 +3822,11 @@ BOOL SQLManager::GetAutoContinueUnplayedTrackIDList(TracksFilter& tf, INT mode, 
 	UINT cycleStartID = 0;
 	_sntprintf(sql, 256, _T("SELECT StartID FROM AutoContinueCycles WHERE [Mode]=%d AND CategoryID=%u"), mode, categoryID);
 	ADORecordset cycleRS(m_pDB);
-	if (cycleRS.Open(sql) && !cycleRS.IsEOF())
+	BOOL hasCycle = cycleRS.Open(sql) && !cycleRS.IsEOF();
+	if (hasCycle)
 		cycleStartID = cycleRS.GetUINTFieldValue(0);
-	else
+	cycleRS.Close();
+	if (!hasCycle)
 	{
 		_sntprintf(sql, 256, _T("INSERT INTO AutoContinueCycles ([Mode], CategoryID, StartID) VALUES (%d, %u, 0)"), mode, categoryID);
 		if (m_pDB->Execute(sql) == -1)
@@ -3840,6 +3842,7 @@ BOOL SQLManager::GetAutoContinueUnplayedTrackIDList(TracksFilter& tf, INT mode, 
 		playedIDs.push_back(playedRS.GetUINTFieldValue(0));
 		playedRS.MoveNext();
 	}
+	playedRS.Close();
 	for (std::vector<UINT>::const_iterator it = eligibleIDs.begin(); it != eligibleIDs.end(); ++it)
 	{
 		if (std::find(playedIDs.begin(), playedIDs.end(), *it) == playedIDs.end())
@@ -3851,6 +3854,7 @@ BOOL SQLManager::GetAutoContinueUnplayedTrackIDList(TracksFilter& tf, INT mode, 
 		if (!maxRS.Open(_T("SELECT TOP 1 ID FROM AutoContinuePlayed ORDER BY ID DESC")))
 			return FALSE;
 		UINT newStartID = maxRS.IsEOF() ? 0 : maxRS.GetUINTFieldValue(0);
+		maxRS.Close();
 		_sntprintf(sql, 256, _T("UPDATE AutoContinueCycles SET StartID=%u WHERE [Mode]=%d AND CategoryID=%u"), newStartID, mode, categoryID);
 		if (m_pDB->Execute(sql) == -1)
 			return FALSE;
