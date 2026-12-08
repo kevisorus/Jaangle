@@ -280,7 +280,21 @@ BOOL GoogleLyricsProvider::GetNextResult(Result& result)
 		std::string response;
 		if (!DownloadWebPage(response, m_hNet, url.c_str())) return FALSE;
 		std::wstring json, lyrics;
-		if (!Utf8ToWide(response, json) || !ExtractJsonStringField(json, _T("plainLyrics"), lyrics)) return FALSE;
+		if (!Utf8ToWide(response, json)) return FALSE;
+		if (!ExtractJsonStringField(json, _T("plainLyrics"), lyrics))
+		{
+			std::wstring synced;
+			if (!ExtractJsonStringField(json, _T("syncedLyrics"), synced)) return FALSE;
+			for (size_t i = 0; i < synced.size(); )
+			{
+				if (synced[i] == L'[')
+				{
+					size_t close = synced.find(L']', i);
+					if (close != std::wstring::npos) { i = close + 1; continue; }
+				}
+				lyrics += synced[i++];
+			}
+		}
 		if (lyrics.empty()) return FALSE;
 		m_result = lyrics; m_resultAdditionalInfo = _T("LRCLIB");
 		result.service = m_request.service; result.main = m_result.c_str();
@@ -501,7 +515,7 @@ LPCTSTR GoogleLyricsProvider::GetModuleInfo(ModuleInfo mi) const
 	case IPI_UniqueID:		return _T("GOLY");
 	case IPI_Name:			return _T("LRCLIB Lyrics");
 	case IPI_Author:		return _T("Alex Economou");
-	case IPI_VersionStr:	return _T("0.8");
+	case IPI_VersionStr:	return _T("1.0");
 	case IPI_VersionNum:	return _T("6");
 	case IPI_Description:	return _T("Retrieves track lyrics from LRCLIB; tablatures retain the legacy web search");
 	case IPI_HomePage:		return _T("http://teenspirit.artificialspirit.com");
