@@ -262,12 +262,34 @@ BOOL AmazonProvider::GetAlbumPicture()
 	{
 		if (nodeType == XmlNodeType_Element && reader->GetLocalName(&localName, NULL) == S_OK && _tcscmp(localName, _T("release-group")) == 0)
 		{
+			UINT groupDepth = 0;
+			reader->GetDepth(&groupDepth);
+			std::wstring candidateID, candidateTitle;
 			if (reader->MoveToAttributeByName(_T("id"), NULL) == S_OK)
 			{
 				const WCHAR* id = NULL;
-				if (reader->GetValue(&id, NULL) == S_OK && id != NULL) releaseGroupID = id;
+				if (reader->GetValue(&id, NULL) == S_OK && id != NULL) candidateID = id;
+				reader->MoveToElement();
 			}
-			break;
+			while (reader->Read(&nodeType) == S_OK)
+			{
+				UINT depth = 0;
+				reader->GetDepth(&depth);
+				if (nodeType == XmlNodeType_EndElement && depth == groupDepth) break;
+				if (nodeType == XmlNodeType_Element && reader->GetLocalName(&localName, NULL) == S_OK && _tcscmp(localName, _T("title")) == 0)
+				{
+					if (reader->Read(&nodeType) == S_OK && (nodeType == XmlNodeType_Text || nodeType == XmlNodeType_CDATA))
+					{
+						const WCHAR* title = NULL;
+						if (reader->GetValue(&title, NULL) == S_OK && title != NULL) candidateTitle = title;
+					}
+				}
+			}
+			if (!candidateID.empty() && _tcsicmp(candidateTitle.c_str(), m_album.c_str()) == 0)
+			{
+				releaseGroupID = candidateID;
+				break;
+			}
 		}
 	}
 	if (releaseGroupID.empty()) return FALSE;
