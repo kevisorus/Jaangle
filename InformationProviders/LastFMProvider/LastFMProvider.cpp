@@ -470,19 +470,9 @@ BOOL LastFMProvider::GetURL(LPCSTR start, LPSTR bf, UINT bfLen)
 	return TRUE;
 }
 
-BOOL LastFMProvider::GetSettingInfo(INT settingIndex, IConfigurable::SettingInfo& setting) const	
+BOOL LastFMProvider::GetSettingInfo(INT settingIndex, IConfigurable::SettingInfo& setting) const
 {
-	if (settingIndex < sizeof(cLastFMProviderSettings) / sizeof(LPCTSTR) - 1)
-		setting.name = cLastFMProviderSettings[settingIndex];
-
-	switch (settingIndex)
-	{
-	case 0:
-		setting.type = IConfigurable::COVT_Int;
-		setting.availableValues = cLastFMServers;
-		return TRUE;
-	}
-	return FALSE;
+ return FALSE;
 }
 INT LastFMProvider::GetIntSetting(INT settingIndex) const				
 {
