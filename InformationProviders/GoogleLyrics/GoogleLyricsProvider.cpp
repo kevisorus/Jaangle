@@ -194,6 +194,71 @@ BOOL GoogleLyricsProvider::OpenRequest(const Request& request)
 //	replace(str, _T(" "), _T("+"));
 //}
 
+
+static BOOL ExtractJsonStringField(const std::wstring& json, LPCTSTR fieldName, std::wstring& value)
+{
+	std::wstring key = L"\""; key += fieldName; key += L"\"";
+	size_t pos = json.find(key);
+	if (pos == std::wstring::npos) return FALSE;
+	pos = json.find(L':', pos + key.size());
+	if (pos == std::wstring::npos) return FALSE;
+	pos++;
+	while (pos < json.size() && (json[pos] == L' ' || json[pos] == L'\r' || json[pos] == L'\n' || json[pos] == L'\t')) pos++;
+	if (pos >= json.size() || json[pos] != L'\"') return FALSE;
+	pos++; value.clear();
+	while (pos < json.size())
+	{
+		wchar_t ch = json[pos++];
+		if (ch == L'\"') return TRUE;
+		if (ch == L'\\')
+		{
+			if (pos >= json.size()) return FALSE;
+			wchar_t esc = json[pos++];
+			switch (esc)
+			{
+			case L'\"': value += L'\"'; break;
+			case L'\\': value += L'\\'; break;
+			case L'/': value += L'/'; break;
+			case L'b': value += L'\b'; break;
+			case L'f': value += L'\f'; break;
+			case L'n': value += L'\n'; break;
+			case L'r': value += L'\r'; break;
+			case L't': value += L'\t'; break;
+			case L'u':
+				{
+					if (pos + 4 > json.size()) return FALSE;
+					unsigned int code = 0;
+					for (int i = 0; i < 4; i++)
+					{
+						wchar_t h = json[pos++]; code <<= 4;
+						if (h >= L'0' && h <= L'9') code |= h - L'0';
+						else if (h >= L'a' && h <= L'f') code |= h - L'a' + 10;
+						else if (h >= L'A' && h <= L'F') code |= h - L'A' + 10;
+						else return FALSE;
+					}
+					value += (wchar_t)code;
+				}
+				break;
+			default: return FALSE;
+			}
+		}
+		else value += ch;
+	}
+	return FALSE;
+}
+
+static BOOL Utf8ToWide(const std::string& input, std::wstring& output)
+{
+	output.clear();
+	if (input.empty()) return FALSE;
+	int count = MultiByteToWideChar(CP_UTF8, 0, input.c_str(), (int)input.size(), NULL, 0);
+	if (count <= 0) return FALSE;
+	std::vector<wchar_t> buffer(count + 1);
+	if (MultiByteToWideChar(CP_UTF8, 0, input.c_str(), (int)input.size(), &buffer[0], count) != count) return FALSE;
+	buffer[count] = 0; output.assign(&buffer[0], count);
+	return TRUE;
+}
+
 BOOL GoogleLyricsProvider::GetNextResult(Result& result)
 {
 	m_result.clear();
@@ -202,6 +267,26 @@ BOOL GoogleLyricsProvider::GetNextResult(Result& result)
 	ASSERT(!m_Artist.empty() && !m_Track.empty());
 	if (m_Artist.empty() || m_Track.empty())
 		return FALSE;
+
+	if (m_request.service == SRV_TrackLyrics)
+	{
+		if (m_curResult != 0) return FALSE;
+		m_curResult++;
+		std::tstring encodedArtist, encodedTrack;
+		URLEncode(encodedArtist, m_Artist.c_str());
+		URLEncode(encodedTrack, m_Track.c_str());
+		std::tstring url = _T("https://lrclib.net/api/get?artist_name=");
+		url += encodedArtist; url += _T("&track_name="); url += encodedTrack;
+		std::string response;
+		if (!DownloadWebPage(response, m_hNet, url.c_str())) return FALSE;
+		std::wstring json, lyrics;
+		if (!Utf8ToWide(response, json) || !ExtractJsonStringField(json, _T("plainLyrics"), lyrics)) return FALSE;
+		if (lyrics.empty()) return FALSE;
+		m_result = lyrics; m_resultAdditionalInfo = _T("LRCLIB");
+		result.service = m_request.service; result.main = m_result.c_str();
+		result.additionalInfo = m_resultAdditionalInfo.c_str();
+		return TRUE;
+	}
 
 	if (m_curResult == 0)
 	{
@@ -414,11 +499,11 @@ LPCTSTR GoogleLyricsProvider::GetModuleInfo(ModuleInfo mi) const
 	switch (mi)
 	{
 	case IPI_UniqueID:		return _T("GOLY");
-	case IPI_Name:			return _T("Google Lyrics");
+	case IPI_Name:			return _T("LRCLIB Lyrics");
 	case IPI_Author:		return _T("Alex Economou");
 	case IPI_VersionStr:	return _T("0.8");
 	case IPI_VersionNum:	return _T("6");
-	case IPI_Description:	return _T("Downloads lyrics & tablatures using google search");
+	case IPI_Description:	return _T("Retrieves track lyrics from LRCLIB; tablatures retain the legacy web search");
 	case IPI_HomePage:		return _T("http://teenspirit.artificialspirit.com");
 	case IPI_Email:			return _T("alex@artificialspirit.com");
 	}
