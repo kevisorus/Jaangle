@@ -372,8 +372,13 @@ void TeenSpiritPlayer::Start()
 		//=== Restart
 		Stop();
 		m_pEngine->Start();
+		RecordCurrentTrackPlayback();
 		break;
 	case PS_Stopped:
+		m_pEngine->Start();
+		m_changes.tickPlayState = GetTickCount();
+		RecordCurrentTrackPlayback();
+		break;
 	case PS_Paused:
 		m_pEngine->Start();
 		m_changes.tickPlayState = GetTickCount();
@@ -385,6 +390,7 @@ void TeenSpiritPlayer::Start()
 			{
 				m_pEngine->Start();
 				m_changes.tickPlayState = GetTickCount();
+				RecordCurrentTrackPlayback();
 			}
 			else
 				Next();
@@ -450,19 +456,39 @@ INT TeenSpiritPlayer::GetNext(INT relative)
 		tf.TrackType.val = 100;
 		tf.TrackType.match = NUMM_Under;
 
-		FullTrackRecordCollection col;
-		pAM->GetRandomTrackCollection(col, tf, 1);
-		if (col.size() > 0)
+		RandomTrackModeEnum mode = (RandomTrackModeEnum)m_mpnmParam;
+		UINT categoryID = 0;
+		if (relative != -1)
 		{
-			mpli.artist = col[0]->artist.name.c_str();
-			mpli.title = col[0]->track.name.c_str();
-			mpli.rating = col[0]->track.rating;
-			mpli.length = col[0]->track.duration;
-			mpli.url = col[0]->track.location.c_str();
-			mpli.flags = MPIF_None;
-			InsertMedia(mpli, count);
-			newPlayListPos = count;
-			//pAPI->SendMessage(SM_PlayListChanged);
+			FullTrackRecordSP currentRec;
+			if (pAPI->GetSQLManager()->GetFullTrackRecordByLocation(currentRec, mpli.url))
+			{
+				switch (mode)
+				{
+				case RTM_Artist: categoryID = currentRec->track.artID; break;
+				case RTM_Album: categoryID = currentRec->track.albID; break;
+				case RTM_Genre: categoryID = currentRec->track.genID; break;
+				case RTM_Year: categoryID = currentRec->track.year; break;
+				case RTM_Collection: categoryID = currentRec->track.colID; break;
+				default: categoryID = 0; break;
+				}
+			}
+		}
+		std::vector<UINT> unplayedIDs;
+		if (pAPI->GetSQLManager()->GetAutoContinueUnplayedTrackIDList(tf, mode, categoryID, unplayedIDs))
+		{
+			FullTrackRecordSP rec;
+			if (pAM->GetRandomTrackFromIDList(rec, unplayedIDs))
+			{
+				mpli.artist = rec->artist.name.c_str();
+				mpli.title = rec->track.name.c_str();
+				mpli.rating = rec->track.rating;
+				mpli.length = rec->track.duration;
+				mpli.url = rec->track.location.c_str();
+				mpli.flags = MPIF_None;
+				InsertMedia(mpli, count);
+				newPlayListPos = count;
+			}
 		}
 	}
 
@@ -489,6 +515,17 @@ INT TeenSpiritPlayer::GetPrevious(INT relative)
 		}
 	}
 	return newPlayListPos;
+}
+
+void TeenSpiritPlayer::RecordCurrentTrackPlayback()
+{
+	MediaPlayListItem mpli;
+	if (GetPlayListItem(mpli, m_playListPos))
+	{
+		FullTrackRecordSP rec;
+		if (PRGAPI()->GetSQLManager()->GetFullTrackRecordByLocation(rec, mpli.url))
+			PRGAPI()->GetSQLManager()->RecordAutoContinueTrackPlayed(rec->track.ID);
+	}
 }
 
 BOOL TeenSpiritPlayer::OpenPlayListItem(INT item)
@@ -555,6 +592,7 @@ BOOL TeenSpiritPlayer::Next()
 		m_playListPos = newPos;
 		m_pEngine->Start();
 		m_changes.tickPlayState = m_changes.tickMediaChanged;
+		RecordCurrentTrackPlayback();
 	}
 	else
 	{
@@ -592,6 +630,7 @@ BOOL TeenSpiritPlayer::Previous()
 		m_pEngine->Start();
 		m_changes.tickMediaChanged = GetTickCount();
 		m_changes.tickPlayState = m_changes.tickMediaChanged;
+		RecordCurrentTrackPlayback();
 	}
 	else
 	{
