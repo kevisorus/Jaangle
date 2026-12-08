@@ -477,6 +477,14 @@ INT TeenSpiritPlayer::GetNext(INT relative)
 		std::vector<UINT> unplayedIDs;
 		if (pAPI->GetSQLManager()->GetAutoContinueUnplayedTrackIDList(tf, mode, categoryID, unplayedIDs))
 		{
+			// A one-track category excludes the current track in the normal filter.
+			// Allow it as the only candidate after the category cycle is exhausted.
+			if (unplayedIDs.empty() && tf.TrackID.match == NUMM_Diff)
+			{
+				TracksFilter fallbackFilter = tf;
+				fallbackFilter.TrackID.match = NUMM_Disabled;
+				pAPI->GetSQLManager()->GetAutoContinueUnplayedTrackIDList(fallbackFilter, mode, categoryID, unplayedIDs);
+			}
 			FullTrackRecordSP rec;
 			if (pAM->GetRandomTrackFromIDList(rec, unplayedIDs))
 			{
