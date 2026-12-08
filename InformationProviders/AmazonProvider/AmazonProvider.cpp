@@ -224,7 +224,7 @@ BOOL AmazonProvider::GetNextResult(Result& result)
 		break;
 	}
 	result.main = m_result.c_str();
-	result.additionalInfo = _T("MusicBrainz / Cover Art Archive");
+	result.additionalInfo = (m_request.service == SRV_AlbumImage) ? _T("Album information providers") : _T("Legacy Amazon Product API");
 	result.service = m_request.service;
 	ASSERT(result.IsValid());
 	return !m_result.empty();
