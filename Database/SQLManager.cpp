@@ -24,6 +24,7 @@
 #include "SQLManager.h"
 #include "Ado/AdoWrap.h"
 #include "stlStringUtils.h"
+#include <algorithm>
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -364,7 +365,7 @@ BOOL SQLManager::Init(LPCTSTR DatabasePath)
 		return FALSE;
 	}
 	TRACE(_T("@3 SQLManager::Init. DB Connection Succeeded\r\n"));
-	INT latestDBVersion = 6;
+	INT latestDBVersion = 7;
 	INT currentDBVersion = 0;
 	if (newDb)
 	{
@@ -377,6 +378,11 @@ BOOL SQLManager::Init(LPCTSTR DatabasePath)
 		_sntprintf(bf, 500, _T("INSERT INTO DBInfo VALUES (%d)"), latestDBVersion);
 		m_pDB->Execute(bf);
 		currentDBVersion = latestDBVersion; 
+		//======Auto Continue playback history======
+		m_pDB->Execute(_T("CREATE TABLE AutoContinuePlayed (ID COUNTER PRIMARY KEY, TrackID int NOT NULL)"));
+		m_pDB->Execute(_T("CREATE INDEX AutoContinuePlayedTrack ON AutoContinuePlayed (TrackID)"));
+		m_pDB->Execute(_T("CREATE TABLE AutoContinueCycles ([Mode] smallint NOT NULL, CategoryID int NOT NULL, StartID int NOT NULL)"));
+		m_pDB->Execute(_T("CREATE UNIQUE INDEX AutoContinueCycleID ON AutoContinueCycles ([Mode], CategoryID)"));
 
 		
 		//======Genres======
@@ -791,6 +797,16 @@ BOOL SQLManager::Init(LPCTSTR DatabasePath)
 		currentDBVersion = 6;
 	}
 
+
+	if (currentDBVersion == 6)//Upgrade from 6 to 7: persistent Auto Continue cycle history
+	{
+		//======Auto Continue playback history======
+		m_pDB->Execute(_T("CREATE TABLE AutoContinuePlayed (ID COUNTER PRIMARY KEY, TrackID int NOT NULL)"));
+		m_pDB->Execute(_T("CREATE INDEX AutoContinuePlayedTrack ON AutoContinuePlayed (TrackID)"));
+		m_pDB->Execute(_T("CREATE TABLE AutoContinueCycles ([Mode] smallint NOT NULL, CategoryID int NOT NULL, StartID int NOT NULL)"));
+		m_pDB->Execute(_T("CREATE UNIQUE INDEX AutoContinueCycleID ON AutoContinueCycles ([Mode], CategoryID)"));
+		currentDBVersion = 7;
+	}
 
 	//--- INSERT NEW PATCHES HERE
 	//--- SET THE latestDBVersion
@@ -3785,7 +3801,64 @@ BOOL SQLManager::GetTrackIDList(TracksFilter& tf, std::vector<UINT>& idList)
 		return TRUE;
 	}
 	return FALSE;
+}
+BOOL SQLManager::RecordAutoContinueTrackPlayed(UINT trackID)
+{
+	if (trackID == 0)
+		return FALSE;
+	TCHAR sql[160];
+	_sntprintf(sql, 160, _T("INSERT INTO AutoContinuePlayed (TrackID) VALUES (%u)"), trackID);
+	return m_pDB->Execute(sql) != -1;
 }
+
+BOOL SQLManager::GetAutoContinueUnplayedTrackIDList(TracksFilter& tf, INT mode, UINT categoryID, std::vector<UINT>& idList)
+{
+	std::vector<UINT> eligibleIDs;
+	if (!GetTrackIDList(tf, eligibleIDs))
+		return FALSE;
+	if (eligibleIDs.empty())
+		return TRUE;
+	TCHAR sql[256];
+	UINT cycleStartID = 0;
+	_sntprintf(sql, 256, _T("SELECT StartID FROM AutoContinueCycles WHERE [Mode]=%d AND CategoryID=%u"), mode, categoryID);
+	ADORecordset cycleRS(m_pDB);
+	if (cycleRS.Open(sql) && !cycleRS.IsEOF())
+		cycleStartID = cycleRS.GetUINTFieldValue(0);
+	else
+	{
+		_sntprintf(sql, 256, _T("INSERT INTO AutoContinueCycles ([Mode], CategoryID, StartID) VALUES (%d, %u, 0)"), mode, categoryID);
+		if (m_pDB->Execute(sql) == -1)
+			return FALSE;
+	}
+	std::vector<UINT> playedIDs;
+	_sntprintf(sql, 256, _T("SELECT DISTINCT TrackID FROM AutoContinuePlayed WHERE ID > %u"), cycleStartID);
+	ADORecordset playedRS(m_pDB);
+	if (!playedRS.Open(sql))
+		return FALSE;
+	while (!playedRS.IsEOF())
+	{
+		playedIDs.push_back(playedRS.GetUINTFieldValue(0));
+		playedRS.MoveNext();
+	}
+	for (std::vector<UINT>::const_iterator it = eligibleIDs.begin(); it != eligibleIDs.end(); ++it)
+	{
+		if (std::find(playedIDs.begin(), playedIDs.end(), *it) == playedIDs.end())
+			idList.push_back(*it);
+	}
+	if (idList.empty())
+	{
+		ADORecordset maxRS(m_pDB);
+		if (!maxRS.Open(_T("SELECT MAX(ID) FROM AutoContinuePlayed")))
+			return FALSE;
+		UINT newStartID = maxRS.IsEOF() ? 0 : maxRS.GetUINTFieldValue(0);
+		_sntprintf(sql, 256, _T("UPDATE AutoContinueCycles SET StartID=%u WHERE [Mode]=%d AND CategoryID=%u"), newStartID, mode, categoryID);
+		if (m_pDB->Execute(sql) == -1)
+			return FALSE;
+		idList = eligibleIDs;
+	}
+	return TRUE;
+}
+
 
 void SQLManager::GetSQLDateForQueries(SYSTEMTIME& input, LPTSTR bf, UINT bfLen)
 {
