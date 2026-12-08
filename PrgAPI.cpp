@@ -1284,7 +1284,7 @@ HINTERNET PrgAPI::GetInternetHandle()
 		TRACEST(_T("PrgAPI::GetInternetHandle [CREATION]"));
 		INT i = 0;
 		GetAppSettings()->Read(_T("General"), _T("ImpersonateAgent"), (INT&) i,  0);
-		std::tstring agent = _T("Mozilla/5.0 (Windows; U; Windows NT 5.1; en-US; rv:1.9) Gecko/2008052906 Firefox/3.0");
+		std::tstring agent = _T("Jaangle/1.0 (https://github.com/kevisorus/Jaangle)");
 		if (i != 0)
 			GetAppSettings()->Read(_T("General"), _T("FalseAgentName"), agent,  _T(""));
 		TRACE(_T("@2{Internet Handle Created}\n"));
