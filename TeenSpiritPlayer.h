@@ -117,6 +117,7 @@ private:
 	INT GetNext(INT relative);
 	INT GetPrevious(INT relative);
 	BOOL OpenPlayListItem(INT item);
+	void RecordCurrentTrackPlayback();
 	//BOOL Open();
 private:
 	MediaPlayerEngine* m_pEngine;

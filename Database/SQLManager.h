@@ -292,6 +292,8 @@ public:
 	//Other Statistical Info
 	UINT GetTrackCount(TracksFilter& tf);
 	BOOL GetTrackIDList(TracksFilter& tf, std::vector<UINT>& idList);
+	BOOL RecordAutoContinueTrackPlayed(UINT trackID);
+	BOOL GetAutoContinueUnplayedTrackIDList(TracksFilter& tf, INT mode, UINT categoryID, std::vector<UINT>& idList);
 
 
 	//enum RandomTrackModeEnum

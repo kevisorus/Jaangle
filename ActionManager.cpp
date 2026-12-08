@@ -1911,6 +1911,14 @@ void ActionManager::TrackHistory()
 
 
 
+
+BOOL ActionManager::GetRandomTrackFromIDList(FullTrackRecordSP& rec, const std::vector<UINT>& trackIDs)
+{
+	if (trackIDs.empty())
+		return FALSE;
+	UINT index = m_rndGenerator() % trackIDs.size();
+	return PRGAPI()->GetSQLManager()->GetFullTrackRecordByID(rec, trackIDs[index]);
+}
 BOOL ActionManager::GetRandomTrackCollection(FullTrackRecordCollection& col, TracksFilter& tf, UINT desiredTrackCount)
 {
 	TRACEST(_T("ActionManager::GetRandomTrackCollection."));
