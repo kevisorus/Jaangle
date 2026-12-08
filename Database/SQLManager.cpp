@@ -3848,7 +3848,7 @@ BOOL SQLManager::GetAutoContinueUnplayedTrackIDList(TracksFilter& tf, INT mode, 
 	if (idList.empty())
 	{
 		ADORecordset maxRS(m_pDB);
-		if (!maxRS.Open(_T("SELECT MAX(ID) FROM AutoContinuePlayed")))
+		if (!maxRS.Open(_T("SELECT TOP 1 ID FROM AutoContinuePlayed ORDER BY ID DESC")))
 			return FALSE;
 		UINT newStartID = maxRS.IsEOF() ? 0 : maxRS.GetUINTFieldValue(0);
 		_sntprintf(sql, 256, _T("UPDATE AutoContinueCycles SET StartID=%u WHERE [Mode]=%d AND CategoryID=%u"), newStartID, mode, categoryID);
