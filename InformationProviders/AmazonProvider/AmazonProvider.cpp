@@ -224,7 +224,7 @@ BOOL AmazonProvider::GetNextResult(Result& result)
 		break;
 	}
 	result.main = m_result.c_str();
-	result.additionalInfo = (m_request.service == SRV_AlbumImage) ? _T("Album information providers") : _T("Legacy Amazon Product API");
+	result.additionalInfo = (m_request.service == SRV_AlbumImage) ? _T("MusicBrainz / Cover Art Archive") : _T("Legacy Amazon Product API");
 	result.service = m_request.service;
 	ASSERT(result.IsValid());
 	return !m_result.empty();
@@ -234,8 +234,7 @@ BOOL AmazonProvider::GetNextResult(Result& result)
 BOOL AmazonProvider::GetAlbumPicture()
 {
 	if (m_curResult > 0) return FALSE;
-	m_curResult++;
-	std::tstring search;
+		std::tstring search;
 	search = _T("releasegroup:\"");
 	search += m_album;
 	search += _T("\" AND artist:\"");
