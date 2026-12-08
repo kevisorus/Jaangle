@@ -207,6 +207,7 @@ public:
 	//INT AddRelativeRandomTracks(MediaPlayer* pPlayer, FullTrackRecordSP& rec, RandomTrackModeEnum rtm, UINT trackCount, INT insertPos = -1);
 
 	BOOL GetRandomTrackCollection(FullTrackRecordCollection& col, TracksFilter& tf, UINT trackCount);
+	BOOL GetRandomTrackFromIDList(FullTrackRecordSP& rec, const std::vector<UINT>& trackIDs);
 	//void GetRelativeRandomTrackCollection(FullTrackRecordCollection& col, FullTrackRecordSP& rec, RandomTrackModeEnum rtm, UINT desiredTrackCount);
 	void GetRelativeRandomTrackFilter(TracksFilter& tf, FullTrackRecordSP& rec, RandomTrackModeEnum rtm);
 
