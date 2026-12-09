@@ -1,0 +1,65 @@
+name: Windows build
+
+on:
+  push:
+    branches:
+      - feature/online-info-retrieval
+  pull_request:
+    branches:
+      - feature/online-info-retrieval
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Locate Visual Studio
+        id: vs
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $install = & $vswhere -latest -products '*' -property installationPath
+          if (-not $install) { throw "Visual Studio installation not found on runner." }
+          $devenv = Join-Path $install "Common7\IDE\devenv.com"
+          if (-not (Test-Path $devenv)) { throw "devenv.com not found: $devenv" }
+          "devenv=$devenv" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Visual Studio: $install"
+
+      - name: Upgrade legacy Visual Studio 2005 solution
+        shell: pwsh
+        run: |
+          & "${{ steps.vs.outputs.devenv }}" TeenSpirit2005.sln /Upgrade
+          if ($LASTEXITCODE -ne 0) { throw "Visual Studio solution upgrade failed with exit code $LASTEXITCODE" }
+
+      - name: Build Debug Win32
+        shell: pwsh
+        run: |
+          msbuild TeenSpirit2005.sln /m /t:Build /p:Configuration=Debug /p:Platform=Win32 /p:OutDir="$env:GITHUB_WORKSPACE\build\"
+          if ($LASTEXITCODE -ne 0) { throw "Debug Win32 build failed with exit code $LASTEXITCODE" }
+
+      - name: Collect build output
+        if: success()
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path build -Filter "*.exe" -Recurse -ErrorAction SilentlyContinue
+          if (-not $exe) {
+            $exe = Get-ChildItem -Path . -Filter "jaangledbg.exe" -Recurse -ErrorAction SilentlyContinue
+          }
+          if (-not $exe) { throw "Build completed but no executable was found." }
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          foreach ($file in $exe) { Copy-Item $file.FullName release }
+          Get-ChildItem release
+
+      - name: Upload Windows build
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jaangle-Windows-Debug-Win32
+          path: release/*
+          if-no-files-found: error
